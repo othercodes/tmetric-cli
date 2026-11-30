@@ -14,10 +14,9 @@ import (
 	"golang.org/x/term"
 )
 
-// stdinIsTerminal asks the OS whether stdin is a TTY. output.IsTerminal is not
-// enough here: /dev/null is a character device too, and has no prompt to type
-// into. Tests swap both out, since CI has no terminal.
-var stdinIsTerminal = func() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
+// stdinIsTerminal asks the OS whether stdin is a TTY: /dev/null is not, and
+// has no prompt to type into. Tests swap it, since CI has no terminal.
+var stdinIsTerminal = func() bool { return output.IsTerminal(os.Stdin) }
 
 // readPassword reads a line from the terminal without echoing it.
 var readPassword = func() ([]byte, error) { return term.ReadPassword(int(os.Stdin.Fd())) }

@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"os"
 	"testing"
 )
 
@@ -41,15 +40,9 @@ func TestReportWithoutEntries(t *testing.T) {
 
 func TestReportOnTerminal(t *testing.T) {
 	timerAPI(t, map[string]string{entriesRoute: twoEntries})
-	// /dev/null is a character device, which is what the table looks for; what
-	// it prints is checked in the output package, this only takes the branch.
-	tty, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	old := os.Stdout
-	os.Stdout = tty
-	defer func() { os.Stdout = old; tty.Close() }()
+	// What the table prints is checked in the output package; this only takes
+	// the branch.
+	stdoutOnTerminal(t)
 	if code := run(context.Background(), []string{"today"}); code != 0 {
 		t.Errorf("exit code = %d", code)
 	}

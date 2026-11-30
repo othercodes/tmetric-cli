@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"os"
 	"testing"
 )
 
@@ -40,13 +39,7 @@ func TestReportsProjectsEmpty(t *testing.T) {
 
 func TestReportsProjectsOnTerminal(t *testing.T) {
 	timerAPI(t, map[string]string{reportRoute: reportBody})
-	tty, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	old := os.Stdout
-	os.Stdout = tty
-	defer func() { os.Stdout = old; tty.Close() }()
+	stdoutOnTerminal(t)
 	if code := run(context.Background(), []string{"reports", "projects"}); code != 0 {
 		t.Errorf("exit code = %d", code)
 	}
