@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -39,8 +40,12 @@ const (
 	projectsJSON  = `[{"id":5,"name":"CLI","client":{"name":"Acme"}},{"id":6,"name":"Docs"},{"id":7,"name":"Design"}]`
 )
 
-// bodies holds the request bodies the fake API received, by route.
-var bodies map[string]string
+// bodies holds the request bodies the fake API received, by route. The real
+// program (TestRun) sends requests at the same time, so mu guards it.
+var (
+	bodies map[string]string
+	mu     sync.Mutex
+)
 
 func routes() map[string]string {
 	return map[string]string{
@@ -66,8 +71,10 @@ func fakeSession(t *testing.T, routes map[string]string) *app.Session {
 			key += "?" + r.URL.RawQuery
 		}
 		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
 		bodies[key] = string(raw)
 		body, ok := routes[key]
+		mu.Unlock()
 		if !ok {
 			t.Errorf("unexpected request: %s", key)
 			w.WriteHeader(http.StatusNotFound)
