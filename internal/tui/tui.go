@@ -21,11 +21,16 @@ import (
 	"github.com/othercodes/tmetric-cli/internal/tmetric"
 )
 
-// Run draws the UI until the user quits or ctx is cancelled. opts let tests
-// feed keys in and throw the drawing away.
-func Run(ctx context.Context, session *app.Session, opts ...tea.ProgramOption) error {
+// Run draws the UI until the user quits or ctx is cancelled. With newTimer it
+// opens on the new timer form and quits once the form is done (ui --new).
+// opts let tests feed keys in and throw the drawing away.
+func Run(ctx context.Context, session *app.Session, newTimer bool, opts ...tea.ProgramOption) error {
 	opts = append([]tea.ProgramOption{tea.WithAltScreen(), tea.WithContext(ctx)}, opts...)
-	_, err := tea.NewProgram(newModel(ctx, session), opts...).Run()
+	m := newModel(ctx, session)
+	if newTimer {
+		m = m.newTimerOnly()
+	}
+	_, err := tea.NewProgram(m, opts...).Run()
 	if errors.Is(err, tea.ErrProgramKilled) {
 		return ctx.Err()
 	}
@@ -149,6 +154,10 @@ type model struct {
 	// confirm, when set, is an action waiting for a y in the footer.
 	confirm *confirmation
 
+	// once is ui --new: the UI quits when the new timer form is done, unless
+	// starting the timer fails. quitting records that it asked to quit.
+	once, quitting bool
+
 	title string
 }
 
@@ -168,7 +177,25 @@ func newModel(ctx context.Context, session *app.Session) model {
 }
 
 func (m model) Init() tea.Cmd {
-	return tea.Batch(m.reload(), m.loadProjects, tickEvery())
+	cmds := []tea.Cmd{m.reload(), m.loadProjects, tickEvery()}
+	if m.once {
+		cmds = append(cmds, m.loadRecent)
+	}
+	return tea.Batch(cmds...)
+}
+
+// newTimerOnly opens the UI on the new timer form, for ui --new.
+func (m model) newTimerOnly() model {
+	m.once, m.overlay = true, formOverlay
+	m.form = newForm(nil, nil)
+	m.form.description.Focus()
+	return m
+}
+
+// quit restores the window title and ends the program.
+func (m model) quit() (tea.Model, tea.Cmd) {
+	m.quitting = true
+	return m, tea.Sequence(tea.SetWindowTitle("tmetric"), tea.Quit)
 }
 
 // tickInterval is how often the clock redraws; tests shorten it.
@@ -265,6 +292,10 @@ func (m model) apply(msg tea.Msg) model {
 		}
 	case projectsLoaded:
 		m.projects = msg.projects
+		// ui --new opens the form before the projects arrive.
+		if m.overlay == formOverlay && m.form.projects == nil {
+			m.form.projects = msg.projects
+		}
 	case tasksLoaded:
 		m.form = m.form.withTasks(msg.projectID, msg.tasks)
 	case recentLoaded:
@@ -313,7 +344,12 @@ func (m model) onActed(msg acted) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if msg.err != nil {
+		// ui --new stays open on an error, so the user can read it.
+		m.once = false
 		return m.fail(msg.err), m.reload()
+	}
+	if m.once {
+		return m.quit()
 	}
 	return m.notify(msg.notice), m.reload()
 }
@@ -347,8 +383,11 @@ func (m model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.confirm != nil {
 		action := m.confirm.action
 		m.confirm = nil
-		if msg.String() == "y" {
+		switch {
+		case msg.String() == "y":
 			return m, action
+		case m.once:
+			return m.quit()
 		}
 		return m.notify("Cancelled."), nil
 	}
@@ -366,7 +405,7 @@ func (m model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	switch {
 	case key.Matches(msg, keyQuit):
-		return m, tea.Sequence(tea.SetWindowTitle("tmetric"), tea.Quit)
+		return m.quit()
 	case key.Matches(msg, keyHelp):
 		m.overlay = helpOverlay
 		return m, nil

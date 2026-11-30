@@ -390,15 +390,19 @@ func TestUI(t *testing.T) {
 	oldTerminal, oldRun := uiOnTerminal, runTUI
 	t.Cleanup(func() { uiOnTerminal, runTUI = oldTerminal, oldRun })
 	uiOnTerminal = func() bool { return true }
-	ran := false
-	runTUI = func(ctx context.Context, session *app.Session, _ ...tea.ProgramOption) error {
-		ran = session.User.Name == "Ada"
+	ran, withForm := false, false
+	runTUI = func(ctx context.Context, session *app.Session, newTimer bool, _ ...tea.ProgramOption) error {
+		ran, withForm = session.User.Name == "Ada", newTimer
 		return nil
 	}
 	timerAPI(t, map[string]string{})
 	expect(t, []string{"ui"}, 0, nil, nil)
-	if !ran {
+	if !ran || withForm {
 		t.Error("ui should run the TUI with the signed-in session")
+	}
+	expect(t, []string{"ui", "--new"}, 0, nil, nil)
+	if !withForm {
+		t.Error("ui --new should open on the new timer form")
 	}
 	t.Setenv(tokenEnv, "")
 	expect(t, []string{"ui"}, 1, nil, []string{"not signed in"})

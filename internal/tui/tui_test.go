@@ -416,13 +416,15 @@ func TestUnknownMessageAndHelpers(t *testing.T) {
 
 func TestRun(t *testing.T) {
 	session := fakeSession(t, routes())
-	if err := Run(context.Background(), session, tea.WithInput(strings.NewReader("q")), tea.WithOutput(io.Discard)); err != nil {
+	if err := Run(context.Background(), session, false, tea.WithInput(strings.NewReader("q")), tea.WithOutput(io.Discard)); err != nil {
 		t.Errorf("Run = %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := Run(ctx, session, tea.WithInput(strings.NewReader("")), tea.WithOutput(io.Discard)); err != context.Canceled {
-		t.Errorf("Run with a cancelled context = %v", err)
+	for _, newTimer := range []bool{false, true} {
+		if err := Run(ctx, session, newTimer, tea.WithInput(strings.NewReader("")), tea.WithOutput(io.Discard)); err != context.Canceled {
+			t.Errorf("Run with a cancelled context = %v", err)
+		}
 	}
 }
 

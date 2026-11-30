@@ -282,6 +282,9 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, keyBack):
 		m.overlay = noOverlay
+		if m.once {
+			return m.quit()
+		}
 		return m, nil
 	case key.Matches(msg, keyStart) && f.suggest >= 0:
 		m.form = f.use()
