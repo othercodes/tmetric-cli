@@ -3,15 +3,15 @@ package cmd
 import (
 	"os"
 
+	"github.com/othercodes/tmetric-cli/internal/output"
 	"github.com/othercodes/tmetric-cli/internal/tui"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 )
 
 // uiOnTerminal asks the OS whether both ends are TTYs, and runTUI draws the
 // UI; tests swap both out, since CI has no terminal.
 var (
-	uiOnTerminal = func() bool { return stdinIsTerminal() && term.IsTerminal(int(os.Stdout.Fd())) }
+	uiOnTerminal = func() bool { return stdinIsTerminal() && output.IsTerminal(os.Stdout) }
 	runTUI       = tui.Run
 )
 

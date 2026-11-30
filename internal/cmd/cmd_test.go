@@ -14,6 +14,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/othercodes/tmetric-cli/internal/app"
 	"github.com/othercodes/tmetric-cli/internal/auth"
+	"github.com/othercodes/tmetric-cli/internal/output"
 	"github.com/othercodes/tmetric-cli/internal/tmetric"
 	"github.com/zalando/go-keyring"
 )
@@ -401,4 +402,18 @@ func TestUI(t *testing.T) {
 	}
 	t.Setenv(tokenEnv, "")
 	expect(t, []string{"ui"}, 1, nil, []string{"not signed in"})
+}
+
+// stdoutOnTerminal points stdout at /dev/null and makes output.IsTerminal take
+// it for a terminal, since CI has no real one.
+func stdoutOnTerminal(t *testing.T) {
+	t.Helper()
+	tty, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldStdout, oldCheck := os.Stdout, output.IsTerminal
+	os.Stdout = tty
+	output.IsTerminal = func(f *os.File) bool { return f == tty }
+	t.Cleanup(func() { os.Stdout, output.IsTerminal = oldStdout, oldCheck; tty.Close() })
 }

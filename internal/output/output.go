@@ -13,15 +13,14 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+
+	"golang.org/x/term"
 )
 
-// IsTerminal reports whether f is attached to a terminal.
-func IsTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	if err != nil {
-		return false
-	}
-	return info.Mode()&os.ModeCharDevice != 0
+// IsTerminal asks the OS whether f is attached to a terminal; a character
+// device such as /dev/null is not one. Tests swap it, since CI has no terminal.
+var IsTerminal = func(f *os.File) bool {
+	return term.IsTerminal(int(f.Fd()))
 }
 
 // ColorEnabled reports whether ANSI colors should be used on f, honoring

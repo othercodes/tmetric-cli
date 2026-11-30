@@ -14,8 +14,6 @@ type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
 
-// devNull is a character device, which is what a terminal looks like to
-// IsTerminal, without needing a real terminal in CI.
 func devNull(t *testing.T) *os.File {
 	t.Helper()
 	f, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
@@ -23,6 +21,17 @@ func devNull(t *testing.T) *os.File {
 		t.Fatalf("opening %s: %v", os.DevNull, err)
 	}
 	t.Cleanup(func() { f.Close() })
+	return f
+}
+
+// terminal is a file that IsTerminal takes for a terminal, since CI has no
+// real one.
+func terminal(t *testing.T) *os.File {
+	t.Helper()
+	f := devNull(t)
+	real := IsTerminal
+	IsTerminal = func(file *os.File) bool { return file == f }
+	t.Cleanup(func() { IsTerminal = real })
 	return f
 }
 
@@ -37,8 +46,8 @@ func pipe(t *testing.T) (*os.File, *os.File) {
 }
 
 func TestIsTerminal(t *testing.T) {
-	if !IsTerminal(devNull(t)) {
-		t.Error("a character device should count as a terminal")
+	if IsTerminal(devNull(t)) {
+		t.Error("/dev/null is a character device, not a terminal")
 	}
 	_, w := pipe(t)
 	if IsTerminal(w) {
@@ -52,7 +61,7 @@ func TestIsTerminal(t *testing.T) {
 }
 
 func TestColorEnabled(t *testing.T) {
-	tty := devNull(t)
+	tty := terminal(t)
 	t.Setenv("NO_COLOR", "")
 	t.Setenv("TERM", "xterm")
 	if !ColorEnabled(tty) {
@@ -125,7 +134,7 @@ func TestTableOnTerminalWithoutRows(t *testing.T) {
 }
 
 func TestTableDetectsTerminal(t *testing.T) {
-	if err := Table(devNull(t), []string{"ID"}, [][]string{{"1"}}); err != nil {
+	if err := Table(terminal(t), []string{"ID"}, [][]string{{"1"}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -165,7 +174,7 @@ func TestKeyValues(t *testing.T) {
 	if got := buf.String(); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
-	if err := KeyValues(devNull(t), [][2]string{{"a", "b"}}); err != nil {
+	if err := KeyValues(terminal(t), [][2]string{{"a", "b"}}); err != nil {
 		t.Fatal(err)
 	}
 }
