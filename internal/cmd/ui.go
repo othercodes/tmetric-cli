@@ -16,18 +16,18 @@ var (
 )
 
 func newUICmd(flags *rootFlags) *cobra.Command {
-	return &cobra.Command{
+	var newTimer bool
+	cmd := &cobra.Command{
 		Use:   "ui",
 		Short: "Track time in an interactive terminal UI",
-		Long: `ui shows the running timer, today's entries and your projects, and starts
-and stops timers from the keyboard:
+		Long: `ui shows the running timer, your entries by day and week, your projects and
+reports, and starts, stops and edits time from the keyboard. Press ? in the UI
+for every key.
 
-  tab    switch between today and projects
-  ↑/↓    move in the focused list
-  s      start a timer on the selected project (asks for a description)
-  x      stop the running timer
-  r      reload
-  q      quit`,
+--new opens straight on the new timer form and quits once the timer starts
+(or on esc), which suits a key binding or an editor.`,
+		Example: `  tmetric ui
+  tmetric ui --new`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Never draw into a pipe or CI log: the UI needs a real terminal
@@ -39,7 +39,9 @@ and stops timers from the keyboard:
 			if err != nil {
 				return err
 			}
-			return runTUI(cmd.Context(), session)
+			return runTUI(cmd.Context(), session, newTimer)
 		},
 	}
+	cmd.Flags().BoolVar(&newTimer, "new", false, "open on the new timer form and quit once it is done")
+	return cmd
 }

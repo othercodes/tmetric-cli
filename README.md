@@ -123,6 +123,8 @@ The running timer stays on top, ticking. Views sit on the left (`1`…`3`), thei
 Anything that would stop the running timer or delete time asks `y/N` in the footer first.
 While the UI runs, the terminal window title shows the timer.
 
+`tmetric ui --new` opens straight on the new timer form and quits once the timer starts, or on `esc`. It suits a key binding or an editor. If starting fails, the UI stays open to show why.
+
 ### Output and scripting
 
 Output adapts to where it goes:
